@@ -2,9 +2,9 @@
 
 高炜彤的个人二创歌词 MV。玩家说「また明日」，准备存档离开。对游戏里的她来说，这句话却可能意味着永别。作品把两个人对同一次退出操作的理解，放进恋爱游戏的选项、存档与循环画面里。
 
-[下载完整工程（含预览图与渲染素材）](../../releases/download/v1.0/world-execute-me-mv.zip)
+[全片创作提示词 · 15 幕 / 86 镜](PROMPTS.md) ｜ [完整工程包](https://github.com/116GWT116/world-execute-me-mv/releases/download/v1.0/world-execute-me-mv.zip)
 
-**[观看最终成品](../../releases/download/v1.0/final.mp4)** · 第 14–15 幕高潮强化版 · 34.40 秒 · 1920 × 1080 · 60 fps · H.264 / AAC
+**[观看最终成品](https://github.com/116GWT116/world-execute-me-mv/releases/download/v1.0/final.mp4)** · 第 14–15 幕高潮强化版 · 34.40 秒 · 1920 × 1080 · 60 fps · H.264 / AAC
 
 ## 画面与制作
 
