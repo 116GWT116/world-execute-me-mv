@@ -1,27 +1,21 @@
 # world.execute(me);
 
-高炜彤的个人二创歌词 MV。玩家说「また明日」，准备存档离开。对游戏里的她来说，这句话却可能意味着永别。作品把两个人对同一次退出操作的理解，放进恋爱游戏的选项、存档与循环画面里。
+**把一首歌做成一场无法退出的 Galgame。**
 
-[全片创作提示词 · 15 幕 / 86 镜](PROMPTS.md) ｜ [角色剪影参考](PROMPTS.md#角色剪影参考) ｜ [分幕工程包](https://github.com/116GWT116/world-execute-me-mv/releases/download/v1.0/world-execute-me-mv.zip)
+《world.execute(me);》是高炜彤的个人课程二创 MV。玩家存档时说「また明日」，以为明天还能见面。游戏里的她却把这次离开理解成永别，开始用程序留住今天。
 
+**15 幕 · 86 镜 · 3 分 32 秒**  
+[全片创作与分镜](PROMPTS.md) · [角色剪影参考](PROMPTS.md#角色剪影参考)
 
-## 画面与制作
+## 这个版本怎么讲故事
 
-人物以版画剪影呈现，歌词和游戏窗口一起参与叙事。结尾重现初见时的游戏画面，让开场的问候在最后一次点击时有了另一层意思。
+- **把歌词变成交互。** 歌词不只出现在字幕里，也成为对话选项、存档名称和系统提示。玩家每点一次，故事就往前走一步。
+- **让界面本身表达情绪。** 前半段的窗口可以对话、存档；到了 `YOU HAVE LEFT`，同一个界面却向内收窄，像是把角色困住。
+- **用版画画出程序世界。** 黑、白、橙三色套印配合工程制图和复古窗口；主要用镜头、光标和排版带出动作，不靠夸张的角色表情。
 
-[制作源码及分镜说明](production/README.md) 收录云端归档的第 14–15 幕基础工程。
+## 作品信息
 
-## 运行基础工程
+故事改编、分镜、视觉设计及节奏迭代：**高炜彤**。制作中使用 AI 辅助生成代码及部分画面。  
+原曲：[Mili《world.execute(me);》](https://projectmili.com/copyright-guidelines)；创作启发：[Nyankomint 的代码 MV 与开源工程](https://github.com/Nyankomintsu/world-execute-me-lyric-mv)。
 
-在 Linux 安装 Node.js、Python 3、FFmpeg 和制作说明列出的字体。先解压分幕工程包，再在 production 目录执行以下命令。合成音轨需要自行提供原工程使用的 44.1 kHz 音频，命名为 music.mp3。
-
-```sh
-npm install --no-save @napi-rs/canvas
-bash render.sh
-```
-
-输出在 production/out。
-
-## 作品署名
-
-原曲为 Mili 的《world.execute(me);》。本项目为课程二次创作，MV 的故事与画面设计署名高炜彤。音乐与引用素材的权利归各自权利人。
+非官方、非商业课程二创。音乐与引用素材的权利归各自权利人。约 02:42 有快速明暗闪烁。
