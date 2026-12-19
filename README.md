@@ -31,7 +31,21 @@
 ## 仓库内容
 
 - [PROMPTS.md](PROMPTS.md) 按时间顺序收录 01–86 镜，包含角色设定、构图、运镜与跨幕衔接。
-- [production/](production/) 保存角色参考、渲染代码和母版校验信息。全片已合成，现有脚本可复现部分画面，完整构建流程待验证。
+- [renderer/](renderer/) 包含 WebGL2 引擎、场景、角色与版画素材、音频特征、预览及导出工具。原工程署名和授权见 [CREDITS](renderer/CREDITS.md)。
+- [production/](production/) 收录独立渲染脚本、重制方案与母版校验信息。各阶段源码按同一条时间轴组织，部分为制作过程中的预览版。
+
+## 本地预览
+
+安装 Node.js 和 npm，按 [配置](renderer/config.json) 将自行准备的 WAV、LRC 放到 `renderer/音頻&歌詞/`。在仓库根目录运行
+
+```bash
+cd renderer
+npm ci
+npm run lyrics
+npm run preview
+```
+
+[分段渲染与验收说明](production/README.md) 列出了各段的输入和帧范围。当前提交不含整首歌曲、完整歌词或全片 MP4。预览工程与最终剪辑存在版本差异，尚未验证从零构建整片。
 
 ## 作品信息与版权
 

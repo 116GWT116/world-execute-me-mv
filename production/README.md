@@ -23,7 +23,39 @@
 3. 对照母版复检记录，在第 6224、8882、9547、10654 帧前后逐帧检查接点。整片只保留一条连续音轨，避免片段声音叠加。
 4. 将开场与结尾的 NEW GAME 叠看，核对标题位置、鼠标按下反馈和切黑。结尾脚本以第 12350 帧为黑场起点，持续 368 帧。
 
-## 现有脚本能复现什么
+## 工程入口与版本
+
+| 帧范围 | 目录 | 来源及用途 |
+|---|---|---|
+| 0–6223 | [renderer](../renderer/) | Windows 正式工程。前七幕质检记录覆盖 6,224 帧。工程还保留上游后续场景，预览时需区分版本。 |
+| 6224–8881 | [acts08-10](acts08-10/) | 云端预览源码，含三个场景的渲染和拼接脚本。 |
+| 6224–7538 | [rework08-09](rework08-09/) | 同一时间轴上的重制选段。与上一行重叠，选用时替换对应画面，避免重复拼接。 |
+| 8882–10653 | [acts11-13](acts11-13/) | 云端预演源码，修正版与母版的一致性待核。 |
+| 10654–12717 | [film.js](film.js) | 仓库原有的局部渲染程序，沿用开场参考素材。 |
+
+### 渲染准备
+
+先按[首页](../README.md#本地预览)生成本地歌词数据。角色剪影按 [Nyankomint 的原始声明](../renderer/CREDITS.md) 署名，适用 CC BY-NC-SA 4.0。原工程文档所述的片头片尾属于上游版本。
+
+在 `production/` 运行 `npm install --no-save --no-package-lock @napi-rs/canvas`。准备 Bash、FFmpeg、ffprobe、DejaVu、Noto Serif CJK JP 和 Barlow Condensed 字体。以下命令分别在对应目录执行，先将自备的 44.1 kHz 全长音轨放在该目录，命名为 `music.mp3`。
+
+```bash
+# acts08-10/
+bash render 08 6224 7110
+bash render 09 7110 7539
+bash render 10 7539 8882
+bash finish.sh
+
+# acts11-13/
+bash render 11 8882 9547
+bash render 12 9547 9769
+bash render 13 9769 10654
+bash finish.sh
+```
+
+重制选段在 `rework08-09/` 执行 `node render_v2.cjs check 6224 7039 7538` 抽帧。默认使用 Windows Edge，其他环境请设置 `BROWSER_PATH`。导出时运行 `node render_v2.cjs`，需要从第 6224 帧开始的 44.1 kHz 音频 `audio-from-6224.wav`，也可用 `WORLDMV_AUDIO` 指向相同起点的音频文件。
+
+### 原有脚本的输入与输出
 
 本目录保留局部渲染代码。运行 [render.sh](render.sh) 会核验 2,064 帧的中间视频，再调用 [mux.sh](mux.sh) 配音。该输出对应全片帧区间 `[10654, 12718)`。完整分镜已覆盖 86 镜，整片自动构建仍待验证。
 
