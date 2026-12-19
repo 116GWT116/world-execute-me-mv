@@ -108,7 +108,7 @@ const onUpgrade = frameSocketHandler({
 
 // ---- browser ---------------------------------------------------------------------
 const { server, url } = await startServer({ port: 5180, onUpgrade });
-const gpuArgs = ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--force_high_performance_gpu',
+const gpuArgs = ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform==='win32'?['--use-angle=d3d11','--force_high_performance_gpu']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 if (argv.includes('--edge-batch')) {
   try {

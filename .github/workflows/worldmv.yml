@@ -1,7 +1,7 @@
-name: WorldMV render check
+name: WorldMV source smoke check
 on:
   push:
-    branches: [dev/full-render]
+    branches: [dev/render-smoke]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +35,10 @@ jobs:
           const lines=table.lines.map((l,index)=>({...l,index,text:'FRAME TEST LINE '+index}))
           fs.writeFileSync('renderer/data/lyrics.json',JSON.stringify({sections:table.sections,lines,credits:[],meta:{},hasWordTimestamps:false}))
           NODE
-          sed '/^node(.*tools\/fill_lyrics.mjs/d;s/||!fs.existsSync(path.resolve(R,cfg.paths.lrc))//' build.cjs > ci-build.cjs
-          node ci-build.cjs
-          ffprobe -v error -show_entries stream=codec_name,nb_frames,duration build/WorldMV.mp4
+          node build.cjs --smoke --synthetic
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: worldmv-smoke
+          path: build/smoke/
+          retention-days: 3

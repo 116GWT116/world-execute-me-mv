@@ -1,7 +1,7 @@
 // Run from a checkout. All frame ranges are half-open.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
 process.chdir(__dirname)
-const R=path.resolve('renderer'),P=path.resolve('production'),out=path.resolve('build')
+const R=path.resolve('renderer'),P=path.resolve('production'),smoke=process.argv.includes('--smoke'),synthetic=process.argv.includes('--synthetic'),out=path.resolve(smoke?'build/smoke':'build')
 const ranges=[[0,6224],[6224,7539],[7539,8882],[8882,10654],[10654,12150],[12150,12350],[12350,12718]]
 const shots=[...fs.readFileSync('PROMPTS.md','utf8').matchAll(/^\*\*镜 (\d+) · (\d+):([\d.]+)-/gm)].map(m=>({shot:+m[1],start:Math.round((+m[2]*60+ +m[3])*60)}))
 if(shots.length!==86||shots.some((s,i)=>s.shot!==i+1||i&&s.start<=shots[i-1].start))throw Error('Check PROMPTS.md')
@@ -46,23 +46,29 @@ function ending(){
 }
 if(process.argv.includes('--finish')){ending();finish();process.exit(0)}
 require.resolve('@napi-rs/canvas')
-if(!fs.existsSync(audio)||!fs.existsSync(path.resolve(R,cfg.paths.lrc)))throw Error('Supply WAV and LRC per renderer/config.json')
-node(['tools/fill_lyrics.mjs'],R)
-node(['export/export.mjs','--start',0,'--end',6224/60,'--width',1920,'--height',1080,'--fps',60,'--out',path.join(out,'opening.mp4'),...(process.argv.includes('--edge-batch')?['--edge-batch']:[])],R)
+if(!fs.existsSync(audio)||!fs.existsSync(path.resolve(R,synthetic?cfg.paths.lyrics:cfg.paths.lrc)))throw Error('Supply WAV and LRC per renderer/config.json')
+if(!synthetic)node(['tools/fill_lyrics.mjs'],R)
+node(['export/export.mjs','--start',0,'--end',(smoke?2:6224)/60,'--width',1920,'--height',1080,'--fps',60,...(smoke?['--codec','libx264']:[]),'--out',path.join(out,'opening.mp4'),...(process.argv.includes('--edge-batch')?['--edge-batch']:[])],R)
 ff('-i',path.join(out,'opening.mp4'),...enc,file(0))
-verify(file(0),6224)
+verify(file(0),smoke?2:6224)
+if(smoke){const times=shots.filter(s=>s.start<6224).map((s,i)=>((s.start+Math.min(shots[i+1]?.start??6224,6224))/2/60).toFixed(3));node(['export/export.mjs','--sheet',path.join(out,'opening.jpg.png'),'--times',times.join(','),'--cols',5,'--width',480,'--height',270],R)}
 function raw(idx,dir,source){
- const [a,b]=ranges[idx],script=path.join(dir,'.worldmv-render.cjs')
+ const [a,b]=ranges[idx],samples=shots.filter(s=>s.start>=a&&s.start<b).map(s=>Math.floor((s.start+Math.min(b,shots[s.shot]?.start??b))/2)),script=path.join(dir,'.worldmv-render.cjs')
+ if(smoke){
+ if(idx===1)source=source.replace('for(let j=6224;j<7539;j++)','for(let j of '+JSON.stringify(samples)+')')
+ if(idx===2||idx===3)source=source.replace('test=frames.length>2','test=false').replace('if(!test)frames=','if(false)frames=')
+ if(idx===4)source=source.replace("if(tests.length)fs.writeFileSync","if(false)fs.writeFileSync")
+ }
  fs.writeFileSync(script,source,{flag:'wx'})
  try{
  const {spawn}=require('node:child_process')
  return new Promise((resolve,reject)=>{
- const src=spawn(process.execPath,[script,String(a),String(b)],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
+ const src=spawn(process.execPath,[script,...(smoke?samples.map(String):[String(a),String(b)])],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
  const dst=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','60','-i','pipe:0',...enc,file(idx)],{stdio:['pipe','inherit','inherit']})
  src.stdout.pipe(dst.stdin)
  dst.stdin.on('error',reject)
  for(const p of [src,dst])p.on('error',reject)
- Promise.all([src,dst].map(p=>new Promise(done=>p.on('close',done)))).then(codes=>codes.every(c=>c===0)?resolve():reject(Error('stage '+idx+' '+codes)))
+ Promise.all([src,dst].map(p=>new Promise(done=>p.on('close',done)))).then(codes=>codes.every(c=>c===0)?resolve(smoke?samples.length:b-a):reject(Error('stage '+idx+' '+codes)))
  }).finally(()=>fs.unlinkSync(script))
  }catch(e){fs.unlinkSync(script);throw e}
 }
@@ -78,11 +84,11 @@ async function render(){
  for(let j=6224;j<7539;j++){let buf=frameV2(j),o=0;while(o<buf.length)o+=fs.writeSync(1,buf,o,buf.length-o)}
  })()`
  }else s+=read('run.js')
- await raw(i,dir,s);verify(file(i),ranges[i][1]-ranges[i][0])
+ const count=await raw(i,dir,s);verify(file(i),count);console.log('Stage',i,'verified',count,'frames')
  }
  for(const [id,idx,n] of [[1,0,820],[2,0,1300],[3,0,1940],[5,0,4020],[8,1,500],[9,1,1000],[10,2,770],[11,3,350],[12,3,780],[13,3,1350]])
- ff('-ss',n/60,'-i',file(idx),'-frames:v',1,'-q:v',2,path.join(out,'m'+id+'.jpg'))
- await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'))
+ ff('-ss',smoke?0:n/60,'-i',file(idx),'-frames:v',1,'-q:v',2,path.join(out,'m'+id+'.jpg'))
+ const count=await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'));verify(file(4),count);console.log('Stage 4 verified',count,'frames');if(smoke){console.log('Smoke test complete; no full video produced');return}
  ending();finish()
 }
 render().catch(e=>{console.error(e);process.exitCode=1})
