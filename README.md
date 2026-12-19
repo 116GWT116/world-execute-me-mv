@@ -44,9 +44,9 @@ npm run check
 npm run render
 ```
 
-输出到 `build/WorldMV.mp4`，再次构建会更新该文件。Windows 下浏览器启动失败可尝试 `npm run render -- --edge-batch`。检查命令仅校验镜号与时间轴。整片源码构建仍在测试中。
+输出到 `build/WorldMV.mp4`，再次构建会更新该文件。Windows 下浏览器启动失败可尝试 `npm run render -- --edge-batch`。检查命令仅校验镜号与时间轴。整片源码构建正在云端验证。合成音轨与占位文字仅用于构建测试。
 
-- 前 6,224 帧由 WebGL2 导出。后段使用 Canvas，重制段覆盖帧 6224–7538。回忆窗口缺少原始小图，暂从本次生成的画面取样。取帧点见 [build.cjs](build.cjs)。
+- 前 6,224 帧由 WebGL2 导出。后段使用 Canvas，重制段覆盖帧 6224–7538。第 9547–10654 帧使用已找回的无五官修正版。回忆窗口使用从原始源码包恢复的十张静帧。
 - 末尾复用本次开场的 200 帧，再接 368 帧黑场。全片只混入一次本地音轨。分段命令留作调试。
 - 参考母版只用于验收。安装 `opencv-python` 后运行 `python compare.py reference.mp4 build/WorldMV.mp4 > shots.csv`。按 PROMPTS 的百分秒时间近似划分 86 镜，报告每镜平均像素绝对差、最大帧均差、峰值位置和完全相同的帧数。编码与字体差异也会影响结果，音轨另行验收。
 

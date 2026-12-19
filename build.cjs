@@ -57,8 +57,8 @@ verify(target,b-a)
 if(openingChunk!==null){let n=+openingChunk;if(!Number.isInteger(n)||n<0||n>=16)throw Error('Opening chunk must be 0–15');opening(n*389,(n+1)*389,path.join(out,'open-'+n+'.mp4'));process.exit(0)}
 if(!assemble&&onlyStage===null)opening()
 if(smoke){const times=shots.filter(s=>s.start<6224).map((s,i)=>((s.start+Math.min(shots[i+1]?.start??6224,6224))/2/60).toFixed(3));node(['export/export.mjs','--sheet',path.join(out,'opening.jpg.png'),'--times',times.join(','),'--cols',5,'--width',480,'--height',270],R)}
-function raw(idx,dir,source){
- const [a,b]=ranges[idx],samples=shots.filter(s=>s.start>=a&&s.start<b).map(s=>Math.floor((s.start+Math.min(b,shots[s.shot]?.start??b))/2)),script=path.join(dir,'.worldmv-render.cjs')
+function raw(idx,dir,source,span=ranges[idx],target=file(idx)){
+ const [a,b]=span,samples=shots.filter(s=>s.start>=a&&s.start<b).map(s=>Math.floor((s.start+Math.min(b,shots[s.shot]?.start??b))/2)),script=path.join(dir,'.worldmv-render.cjs')
  if(smoke){
  if(idx===1)source=source.replace('for(let j=6224;j<7539;j++)','for(let j of '+JSON.stringify(samples)+')')
  if(idx===2||idx===3)source=source.replace('test=frames.length>2','test=false').replace('if(!test)frames=','if(false)frames=')
@@ -69,7 +69,7 @@ function raw(idx,dir,source){
  const {spawn}=require('node:child_process')
  return new Promise((resolve,reject)=>{
  const src=spawn(process.execPath,[script,...(smoke?samples.map(String):[String(a),String(b)])],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
- const dst=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','60','-i','pipe:0',...enc,file(idx)],{stdio:['pipe','inherit','inherit']})
+ const dst=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','60','-i','pipe:0',...enc,target],{stdio:['pipe','inherit','inherit']})
  src.stdout.pipe(dst.stdin)
  dst.stdin.on('error',reject)
  for(const p of [src,dst])p.on('error',reject)
@@ -91,12 +91,22 @@ async function render(){
  for(let j=6224;j<7539;j++){let buf=frameV2(j),o=0;while(o<buf.length)o+=fs.writeSync(1,buf,o,buf.length-o)}
  })()`
  }else s+=read('run.js')
- const count=await raw(i,dir,s);verify(file(i),count);console.log('Stage',i,'verified',count,'frames')
+ if(i===3){
+ const a=path.join(out,'3a.mp4'),b=path.join(out,'3b.mp4')
+ const n1=await raw(i,dir,s,[8882,9547],a);verify(a,n1)
+ const faceless=path.join(P,'final-faceless')
+ const corrected=fs.readFileSync(path.join(faceless,'film.js'),'utf8')+'\n'+fs.readFileSync(path.join(faceless,'run.js'),'utf8')
+ const n2=await raw(i,faceless,corrected,[9547,10654],b);verify(b,n2)
+ fs.writeFileSync(path.join(out,'3-list.txt'),'file 3a.mp4\nfile 3b.mp4\n')
+ ff('-f','concat','-safe',0,'-i',path.join(out,'3-list.txt'),'-c:v','copy','-an',file(i));verify(file(i),n1+n2)
+ console.log('Corrected stage 3 verified',n1+n2,'frames')
+ }else{const count=await raw(i,dir,s);verify(file(i),count);console.log('Stage',i,'verified',count,'frames')}
  }
- if(onlyStage!==null){if(![1,2,3].includes(+onlyStage))throw Error('Stage must be 1–3');return}
- for(const [id,idx,n] of [[1,0,820],[2,0,1300],[3,0,1940],[5,0,4020],[8,1,500],[9,1,1000],[10,2,770],[11,3,350],[12,3,780],[13,3,1350]])
- ff('-ss',smoke?0:n/60,'-i',file(idx),'-frames:v',1,'-q:v',2,path.join(out,'m'+id+'.jpg'))
- const count=await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'));verify(file(4),count);console.log('Stage 4 verified',count,'frames');if(smoke){console.log('Smoke test complete; no full video produced');return}
+ if(onlyStage!==null&&+onlyStage!==4){if(![1,2,3].includes(+onlyStage))throw Error('Stage must be 1–4');return}
+ // The archive includes the original ten memory stills. Keep their exact bytes.
+ if(assemble&&fs.existsSync(file(4)))verify(file(4),1496)
+ else{const count=await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'));verify(file(4),count);console.log('Stage 4 verified',count,'frames')}
+ if(smoke||onlyStage!==null){console.log('Selected-stage validation complete');return}
  ending();finish()
 }
 render().catch(e=>{console.error(e);process.exitCode=1})
