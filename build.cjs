@@ -68,7 +68,7 @@ function raw(idx,dir,source,span=ranges[idx],target=file(idx)){
  try{
  const {spawn}=require('node:child_process')
  return new Promise((resolve,reject)=>{
- const src=spawn(process.execPath,[script,...(smoke?samples.map(String):[String(a),String(b)])],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
+ const src=spawn(process.execPath,[script,...(smoke?samples.map(String):idx===4?[]:[String(a),String(b)])],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
  const dst=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','60','-i','pipe:0',...enc,target],{stdio:['pipe','inherit','inherit']})
  src.stdout.pipe(dst.stdin)
  dst.stdin.on('error',reject)
