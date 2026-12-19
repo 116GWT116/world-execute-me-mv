@@ -19,3 +19,6 @@ production/**/cuts.txt
 production/**/out/
 production/**/frames/
 production/**/key_*.jpg
+
+/build/
+.worldmv-render.cjs

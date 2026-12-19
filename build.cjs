@@ -1,0 +1,88 @@
+// Run from a checkout. All frame ranges are half-open.
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
+process.chdir(__dirname)
+const R=path.resolve('renderer'),P=path.resolve('production'),out=path.resolve('build')
+const ranges=[[0,6224],[6224,7539],[7539,8882],[8882,10654],[10654,12150],[12150,12350],[12350,12718]]
+const shots=[...fs.readFileSync('PROMPTS.md','utf8').matchAll(/^\*\*镜 (\d+) · (\d+):([\d.]+)-/gm)].map(m=>({shot:+m[1],start:Math.round((+m[2]*60+ +m[3])*60)}))
+if(shots.length!==86||shots.some((s,i)=>s.shot!==i+1||i&&s.start<=shots[i-1].start))throw Error('Check PROMPTS.md')
+const picks=[]
+for(const [a,b,n] of [[25,64,18],[251,314,19],[393,439,19],[546,602,19],[613,696,18]])
+ for(let i=0;i<n;i++){const x=(b-a)*i/(n-1);picks.push(a+(x%1===.5?2*Math.round((x-.5)/2):Math.round(x)))}
+for(let i=723;i<=829;i++)picks.push(i)
+if(new Set(picks).size!==200||ranges.some(([a,b],i)=>a!==(i?ranges[i-1][1]:0)||b<=a))throw Error('timeline')
+console.log('86 shots / 12718 frames / 9347730 audio samples')
+if(process.argv.includes('--plan'))process.exit(0)
+function run(bin,args,cwd=__dirname,read=false){
+ const r=spawnSync(bin,args.map(String),{cwd,stdio:read?'pipe':'inherit',encoding:'utf8'})
+ if(r.error||r.status!==0)throw r.error||Error(bin+' '+(r.stderr||r.status))
+ return r.stdout
+}
+const node=(args,cwd)=>run(process.execPath,args,cwd)
+const ff=(...args)=>run('ffmpeg',['-hide_banner','-loglevel','error','-y',...args])
+const cfg=require('./renderer/config.json'),audio=path.resolve(R,cfg.paths.audio)
+const probe=file=>JSON.parse(run('ffprobe',['-v','error','-show_streams','-of','json',file],__dirname,true)).streams
+function verify(file,count){
+ const v=probe(file).find(s=>s.codec_type==='video')
+ if(!v||+v.nb_frames!==count||v.width!==1920||v.height!==1080||v.r_frame_rate!=='60/1')throw Error('Invalid frames or format: '+file)
+}
+const enc=['-an','-c:v','libx264','-crf','15','-preset','veryfast','-pix_fmt','yuv420p','-video_track_timescale','60000']
+fs.mkdirSync(out,{recursive:true})
+const file=i=>path.join(out,i+'.mp4')
+const final=path.join(out,'WorldMV.mp4')
+function finish(){
+ ranges.forEach(([a,b],i)=>verify(file(i),b-a))
+ fs.writeFileSync(path.join(out,'list.txt'),ranges.map((_,i)=>'file '+i+'.mp4').join('\n'))
+ const tmp=path.join(out,'candidate.mp4')
+ ff('-f','concat','-safe',0,'-i',path.join(out,'list.txt'),'-i',audio,'-map','0:v','-map','1:a','-c:v','copy','-af','aresample=44100,apad=whole_len=9347730,atrim=end_sample=9347730,asetpts=PTS-STARTPTS','-c:a','aac','-b:a','256k','-movflags','+faststart',tmp)
+ verify(tmp,12718)
+ const a=probe(tmp).find(s=>s.codec_type==='audio')
+ if(!a||Math.abs(+a.duration-12718/60)>.025)throw Error('Audio duration')
+ fs.renameSync(tmp,final)
+ console.log(final)
+}
+function ending(){
+ ff('-i',file(0),'-vf','select='+picks.slice(0,93).map(n=>'eq(n\\,'+n+')').join('+')+'+between(n\\,723\\,829),setpts=N/(60*TB)',...enc,file(5))
+ ff('-f','lavfi','-i','color=black:s=1920x1080:r=60','-frames:v',368,...enc,file(6))
+}
+if(process.argv.includes('--finish')){ending();finish();process.exit(0)}
+require.resolve('@napi-rs/canvas')
+if(!fs.existsSync(audio)||!fs.existsSync(path.resolve(R,cfg.paths.lrc)))throw Error('Supply WAV and LRC per renderer/config.json')
+node(['tools/fill_lyrics.mjs'],R)
+node(['export/export.mjs','--start',0,'--end',6224/60,'--width',1920,'--height',1080,'--fps',60,'--out',path.join(out,'opening.mp4'),...(process.argv.includes('--edge-batch')?['--edge-batch']:[])],R)
+ff('-i',path.join(out,'opening.mp4'),...enc,file(0))
+verify(file(0),6224)
+function raw(idx,dir,source){
+ const [a,b]=ranges[idx],script=path.join(dir,'.worldmv-render.cjs')
+ fs.writeFileSync(script,source,{flag:'wx'})
+ try{
+ const {spawn}=require('node:child_process')
+ return new Promise((resolve,reject)=>{
+ const src=spawn(process.execPath,[script,String(a),String(b)],{cwd:dir,env:{...process.env,RANGE:a+'-'+b,WORLDMV_STILLS:out},stdio:['ignore','pipe','inherit']})
+ const dst=spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1920x1080','-r','60','-i','pipe:0',...enc,file(idx)],{stdio:['pipe','inherit','inherit']})
+ src.stdout.pipe(dst.stdin)
+ dst.stdin.on('error',reject)
+ for(const p of [src,dst])p.on('error',reject)
+ Promise.all([src,dst].map(p=>new Promise(done=>p.on('close',done)))).then(codes=>codes.every(c=>c===0)?resolve():reject(Error('stage '+idx+' '+codes)))
+ }).finally(()=>fs.unlinkSync(script))
+ }catch(e){fs.unlinkSync(script);throw e}
+}
+async function render(){
+ for(const [i,name] of [[1,'rework08-09'],[2,'acts08-10'],[3,'acts11-13']]){
+ const dir=path.join(P,name),read=n=>fs.readFileSync(path.join(dir,n),'utf8')
+ let s=read('film.js')+'\n'
+ if(i===1){
+ s+='let prev;globalThis.worldLines=require("../../renderer/data/lyrics.json").lines;\n'+read('v0_0.js')+'\n'+read('v1_0.js').replace(/return canvas\.toDataURL[^;]+;/,'return canvas.data();')+`
+ ;(async()=>{
+ [front,reach,title,prev]=await Promise.all(['front.png','reach.png','title.png','prev.png'].map(x=>loadImage(x)))
+ c=canvas.getContext('2d');c.scale(S,S)
+ for(let j=6224;j<7539;j++){let buf=frameV2(j),o=0;while(o<buf.length)o+=fs.writeSync(1,buf,o,buf.length-o)}
+ })()`
+ }else s+=read('run.js')
+ await raw(i,dir,s);verify(file(i),ranges[i][1]-ranges[i][0])
+ }
+ for(const [id,idx,n] of [[1,0,820],[2,0,1300],[3,0,1940],[5,0,4020],[8,1,500],[9,1,1000],[10,2,770],[11,3,350],[12,3,780],[13,3,1350]])
+ ff('-ss',n/60,'-i',file(idx),'-frames:v',1,'-q:v',2,path.join(out,'m'+id+'.jpg'))
+ await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'))
+ ending();finish()
+}
+render().catch(e=>{console.error(e);process.exitCode=1})

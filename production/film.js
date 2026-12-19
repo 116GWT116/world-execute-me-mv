@@ -175,7 +175,7 @@ async function main(){
  let tmp=createCanvas(420,560),g=tmp.getContext('2d');g.drawImage(front,0,0,420,560)
  let dat=g.getImageData(0,0,420,560).data
  for(let y=0;y<560;y+=9)for(let x=0;x<420;x+=9)if(dat[4*(420*y+x)+3]>125)points.push([710+x,80+y,(x*761+y*131)%997/997])
- for(let j of [1,2,3,5,8,9,10,11,12,13])m[j]=await loadImage('assets/m'+j+'.jpg')
+ for(let j of [1,2,3,5,8,9,10,11,12,13])m[j]=await loadImage(require('path').join(process.env.WORLDMV_STILLS||'assets','m'+j+'.jpg'))
  m[4]=cache('scope',()=>{box(0,0,W,H,P);big('VISION',140,100,1000,514);for(let j=0;j<19;j++)box(0,33+j*36,W,12,P);draw(front,418,68,437,582)})
  m[6]=cache('slot',()=>{box(0,0,W,H,P);big('SAVE',46,40,450,110);for(let j=0;j<15;j++){let x=46+239*(j%5),y=180+166*Math.floor(j/5);frame(x,y,222,145,j==3?O:K,7);draw(m[j%3+1],x+7,y+7,208,131);if(j==3){box(x,y,222,145,O);big('04',x+29,y+20,157,102,P)}}})
  m[7]=cache('look',()=>{box(0,0,W,H,P);big('F / M',55,132,532,162);for(let j=0;j<3;j++)draw([front,costume,front][j],25+j*191,365,173,244);draw(costume,598,26,668,687)})
