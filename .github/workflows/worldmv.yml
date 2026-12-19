@@ -1,22 +1,22 @@
-name: WorldMV final-source verification
+name: WorldMV full source verification
 on:
   push:
-    branches: [dev/final-assets]
+    branches: [dev/render-validation]
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: worldmv-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  corrected:
+  sections:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 20
       matrix:
-        stage: [3, 4]
+        part: [open-0, open-1, open-2, open-3, open-4, open-5, open-6, open-7, open-8, open-9, open-10, open-11, open-12, open-13, open-14, open-15, stage-1, stage-2, stage-3, stage-4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,19 +31,27 @@ jobs:
           npm ci --prefix renderer --ignore-scripts
           node ci/synthetic.cjs
           npm run check
-
-      - name: Render restored source
-        run: node build.cjs --synthetic --stage ${{ matrix.stage }}
+      - name: Render section
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [[ "$PART" == open-* ]]; then
+            node build.cjs --synthetic --opening-chunk "${PART#open-}"
+          else
+            node build.cjs --synthetic --stage "${PART#stage-}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: restored-stage-${{ matrix.stage }}
-          path: build/${{ matrix.stage }}.mp4
+          name: section-${{ matrix.part }}
+          path: |
+            build/open-*.mp4
+            build/[1234].mp4
           if-no-files-found: error
           retention-days: 3
   assemble:
-    needs: corrected
+    needs: sections
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,40 +66,9 @@ jobs:
           npm ci --prefix renderer --ignore-scripts
           node ci/synthetic.cjs
           npm run check
-
-      - name: Wait for unchanged sections
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for attempt in $(seq 1 100); do
-            count=$(gh api repos/${GITHUB_REPOSITORY}/actions/runs/50507120549/artifacts --paginate --jq '[.artifacts[] | select((.name | startswith("section-open-")) or .name == "section-stage-1" or .name == "section-stage-2")] | length')
-            echo "Unchanged parts: $count/18"
-            if [[ "$count" == 18 ]]; then exit 0; fi
-            sleep 15
-          done
-          exit 1
       - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 50507120549
-          pattern: section-open-*
-          path: build/
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 50507120549
-          name: section-stage-1
-          path: build/
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 50507120549
-          name: section-stage-2
-          path: build/
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: restored-stage-*
+          pattern: section-*
           path: build/
           merge-multiple: true
       - name: Assemble and validate full synthetic render
@@ -102,7 +79,7 @@ jobs:
           sha256sum build/WorldMV.mp4 > build/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: WorldMV-full-synthetic-restored
+          name: WorldMV-full-synthetic
           path: |
             build/WorldMV.mp4
             build/verification.json
