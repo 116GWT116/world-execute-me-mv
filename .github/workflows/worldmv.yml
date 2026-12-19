@@ -1,0 +1,40 @@
+name: WorldMV render check
+on:
+  push:
+    branches: [dev/full-render]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: worldmv-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-cjk fonts-dejavu-core
+          npm install --ignore-scripts
+          npm ci --prefix renderer --ignore-scripts
+          npm run check
+      - name: Build with synthetic inputs in isolated checkout
+        run: |
+          node <<'NODE'
+          const fs=require('fs'),cfg=require('./renderer/config.json'),table=require('./renderer/data/lyric_timing.json')
+          const wav='renderer/'+cfg.paths.audio
+          fs.mkdirSync(require('path').dirname(wav),{recursive:true})
+          require('child_process').execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','212',wav])
+          const lines=table.lines.map((l,index)=>({...l,index,text:'FRAME TEST LINE '+index}))
+          fs.writeFileSync('renderer/data/lyrics.json',JSON.stringify({sections:table.sections,lines,credits:[],meta:{},hasWordTimestamps:false}))
+          NODE
+          sed '/^node(.*tools\/fill_lyrics.mjs/d;s/||!fs.existsSync(path.resolve(R,cfg.paths.lrc))//' build.cjs > ci-build.cjs
+          node ci-build.cjs
+          ffprobe -v error -show_entries stream=codec_name,nb_frames,duration build/WorldMV.mp4
