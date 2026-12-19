@@ -1,0 +1,6 @@
+const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process')
+const cfg=require('../renderer/config.json'),table=require('../renderer/data/lyric_timing.json'),root=path.resolve(__dirname,'../renderer'),wav=path.join(root,cfg.paths.audio)
+if(fs.existsSync(wav)||fs.existsSync(path.join(root,cfg.paths.lyrics)))throw Error('Synthetic test requires a fresh checkout')
+fs.mkdirSync(path.dirname(wav),{recursive:true})
+execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','212',wav])
+fs.writeFileSync(path.join(root,cfg.paths.lyrics),JSON.stringify({sections:table.sections,lines:table.lines.map((l,index)=>({...l,index,text:'FRAME TEST LINE '+index})),credits:[],meta:{},hasWordTimestamps:false}))

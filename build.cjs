@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
 process.chdir(__dirname)
 const R=path.resolve('renderer'),P=path.resolve('production'),smoke=process.argv.includes('--smoke'),synthetic=process.argv.includes('--synthetic'),out=path.resolve(smoke?'build/smoke':'build')
+const argv=process.argv.slice(2),option=n=>{let i=argv.indexOf(n);return i<0?null:argv[i+1]},openingChunk=option('--opening-chunk'),onlyStage=option('--stage'),assemble=argv.includes('--assemble')
 const ranges=[[0,6224],[6224,7539],[7539,8882],[8882,10654],[10654,12150],[12150,12350],[12350,12718]]
 const shots=[...fs.readFileSync('PROMPTS.md','utf8').matchAll(/^\*\*镜 (\d+) · (\d+):([\d.]+)-/gm)].map(m=>({shot:+m[1],start:Math.round((+m[2]*60+ +m[3])*60)}))
 if(shots.length!==86||shots.some((s,i)=>s.shot!==i+1||i&&s.start<=shots[i-1].start))throw Error('Check PROMPTS.md')
@@ -48,9 +49,13 @@ if(process.argv.includes('--finish')){ending();finish();process.exit(0)}
 require.resolve('@napi-rs/canvas')
 if(!fs.existsSync(audio)||!fs.existsSync(path.resolve(R,synthetic?cfg.paths.lyrics:cfg.paths.lrc)))throw Error('Supply WAV and LRC per renderer/config.json')
 if(!synthetic)node(['tools/fill_lyrics.mjs'],R)
-node(['export/export.mjs','--start',0,'--end',(smoke?2:6224)/60,'--width',1920,'--height',1080,'--fps',60,...(smoke?['--codec','libx264']:[]),'--out',path.join(out,'opening.mp4'),...(process.argv.includes('--edge-batch')?['--edge-batch']:[])],R)
-ff('-i',path.join(out,'opening.mp4'),...enc,file(0))
-verify(file(0),smoke?2:6224)
+function opening(a=0,b=smoke?2:6224,target=file(0)){
+node(['export/export.mjs','--start',a/60,'--end',b/60,'--width',1920,'--height',1080,'--fps',60,...(smoke?['--codec','libx264']:[]),'--out',path.join(out,'opening.mp4'),...(process.argv.includes('--edge-batch')?['--edge-batch']:[])],R)
+ff('-i',path.join(out,'opening.mp4'),...enc,target)
+verify(target,b-a)
+}
+if(openingChunk!==null){let n=+openingChunk;if(!Number.isInteger(n)||n<0||n>=16)throw Error('Opening chunk must be 0–15');opening(n*389,(n+1)*389,path.join(out,'open-'+n+'.mp4'));process.exit(0)}
+if(!assemble&&onlyStage===null)opening()
 if(smoke){const times=shots.filter(s=>s.start<6224).map((s,i)=>((s.start+Math.min(shots[i+1]?.start??6224,6224))/2/60).toFixed(3));node(['export/export.mjs','--sheet',path.join(out,'opening.jpg.png'),'--times',times.join(','),'--cols',5,'--width',480,'--height',270],R)}
 function raw(idx,dir,source){
  const [a,b]=ranges[idx],samples=shots.filter(s=>s.start>=a&&s.start<b).map(s=>Math.floor((s.start+Math.min(b,shots[s.shot]?.start??b))/2)),script=path.join(dir,'.worldmv-render.cjs')
@@ -73,7 +78,9 @@ function raw(idx,dir,source){
  }catch(e){fs.unlinkSync(script);throw e}
 }
 async function render(){
- for(const [i,name] of [[1,'rework08-09'],[2,'acts08-10'],[3,'acts11-13']]){
+ if(assemble){const names=Array.from({length:16},(_,i)=>'open-'+i+'.mp4');for(const n of names)verify(path.join(out,n),389);fs.writeFileSync(path.join(out,'opening-list.txt'),names.map(n=>'file '+n).join('\n'));ff('-f','concat','-safe',0,'-i',path.join(out,'opening-list.txt'),'-c:v','copy','-an',file(0));verify(file(0),6224);for(let i=1;i<=3;i++)verify(file(i),ranges[i][1]-ranges[i][0]);}
+ if(!assemble)for(const [i,name] of [[1,'rework08-09'],[2,'acts08-10'],[3,'acts11-13']]){
+ if(onlyStage!==null&&i!==+onlyStage)continue
  const dir=path.join(P,name),read=n=>fs.readFileSync(path.join(dir,n),'utf8')
  let s=read('film.js')+'\n'
  if(i===1){
@@ -86,6 +93,7 @@ async function render(){
  }else s+=read('run.js')
  const count=await raw(i,dir,s);verify(file(i),count);console.log('Stage',i,'verified',count,'frames')
  }
+ if(onlyStage!==null){if(![1,2,3].includes(+onlyStage))throw Error('Stage must be 1–3');return}
  for(const [id,idx,n] of [[1,0,820],[2,0,1300],[3,0,1940],[5,0,4020],[8,1,500],[9,1,1000],[10,2,770],[11,3,350],[12,3,780],[13,3,1350]])
  ff('-ss',smoke?0:n/60,'-i',file(idx),'-frames:v',1,'-q:v',2,path.join(out,'m'+id+'.jpg'))
  const count=await raw(4,P,fs.readFileSync(path.join(P,'film.js'),'utf8'));verify(file(4),count);console.log('Stage 4 verified',count,'frames');if(smoke){console.log('Smoke test complete; no full video produced');return}

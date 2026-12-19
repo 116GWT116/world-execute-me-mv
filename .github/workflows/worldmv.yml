@@ -1,7 +1,7 @@
-name: WorldMV source smoke check
+name: WorldMV full source verification
 on:
   push:
-    branches: [dev/render-smoke]
+    branches: [dev/render-parallel]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,9 +9,14 @@ concurrency:
   group: worldmv-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  render:
+  sections:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix:
+        part: [open-0, open-1, open-2, open-3, open-4, open-5, open-6, open-7, open-8, open-9, open-10, open-11, open-12, open-13, open-14, open-15, stage-1, stage-2, stage-3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,21 +29,60 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto-cjk fonts-dejavu-core
           npm install --ignore-scripts
           npm ci --prefix renderer --ignore-scripts
+          node ci/synthetic.cjs
           npm run check
-      - name: Build with synthetic inputs in isolated checkout
+      - name: Render section
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          node <<'NODE'
-          const fs=require('fs'),cfg=require('./renderer/config.json'),table=require('./renderer/data/lyric_timing.json')
-          const wav='renderer/'+cfg.paths.audio
-          fs.mkdirSync(require('path').dirname(wav),{recursive:true})
-          require('child_process').execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','212',wav])
-          const lines=table.lines.map((l,index)=>({...l,index,text:'FRAME TEST LINE '+index}))
-          fs.writeFileSync('renderer/data/lyrics.json',JSON.stringify({sections:table.sections,lines,credits:[],meta:{},hasWordTimestamps:false}))
-          NODE
-          node build.cjs --smoke --synthetic
+          if [[ "$PART" == open-* ]]; then
+            node build.cjs --synthetic --opening-chunk "${PART#open-}"
+          else
+            node build.cjs --synthetic --stage "${PART#stage-}"
+          fi
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: worldmv-smoke
-          path: build/smoke/
+          name: section-${{ matrix.part }}
+          path: |
+            build/open-*.mp4
+            build/[123].mp4
+          if-no-files-found: error
+          retention-days: 3
+  assemble:
+    needs: sections
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-cjk fonts-dejavu-core
+          npm install --ignore-scripts
+          npm ci --prefix renderer --ignore-scripts
+          node ci/synthetic.cjs
+          npm run check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: section-*
+          path: build/
+          merge-multiple: true
+      - name: Assemble and validate full synthetic render
+        run: |
+          node build.cjs --synthetic --assemble
+          ffprobe -v error -show_streams -of json build/WorldMV.mp4 > build/verification.json
+          ffmpeg -v error -xerror -i build/WorldMV.mp4 -f null -
+          sha256sum build/WorldMV.mp4 > build/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorldMV-full-synthetic
+          path: |
+            build/WorldMV.mp4
+            build/verification.json
+            build/SHA256SUMS.txt
+          if-no-files-found: error
           retention-days: 3
