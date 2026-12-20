@@ -1,0 +1,13 @@
+{
+  "name": "worldmv",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm ci --prefix renderer",
+    "preview": "npm --prefix renderer run lyrics && npm --prefix renderer run preview",
+    "render": "node build.cjs",
+    "check": "node build.cjs --plan"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.80"
+  }
+}
