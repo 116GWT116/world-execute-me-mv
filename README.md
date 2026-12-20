@@ -6,6 +6,8 @@
 
 **完整作品：15 幕 · 86 镜 · 03:31.967 · 1920×1080 · 60 fps**
 
+**正式成片下载：** [GitHub Releases · v1.0 Complete Edition](https://github.com/116GWT116/world-execute-me-mv/releases/tag/v1.0)
+
 > 观看提示：约 02:42 有快速明暗闪烁。
 
 ## 项目内容
@@ -16,7 +18,7 @@
 - `renderer/`：WebGL2 渲染引擎、场景、角色素材、音频特征与预览工具。
 - `production/`：后段制作源码、渲染脚本与工程复现说明。
 - `images/`：项目展示图片。
-- [PROJECT_STATUS.md](PROJECT_STATUS.md)：已入库文件、待补交付文件与发布状态。
+- [PROJECT_STATUS.md](PROJECT_STATUS.md)：仓库内容、正式成片与发布状态。
 
 ## 视觉与叙事
 
@@ -35,7 +37,7 @@ npm run lyrics
 npm run preview
 ```
 
-全片复现涉及不同阶段的渲染脚本、字体和本地输入，具体说明见 [制作说明](production/README.md)。仓库不包含原曲、完整歌词或正式母版视频；请使用合法取得的本地素材。当前开发记录中已有完整真实输入构建候选版，但部分镜头与正式母版的视觉效果仍有差异，因此不要把该候选版当作正式成片。
+全片复现涉及不同阶段的渲染脚本、字体和本地输入，具体说明见 [制作说明](production/README.md)。仓库源码不包含原曲及完整歌词。正式完整母版已作为 v1.0 Release 附件独立发布；开发构建候选版与正式母版存在部分视觉差异，请以 Release 中的正式成片为准。
 
 ## 作品与版权
 
